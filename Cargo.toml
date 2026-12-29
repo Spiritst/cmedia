@@ -1,0 +1,35 @@
+[package]
+name = "candle-media"
+description = "A native, general-purpose media library for Candle."
+version = "0.1.0"
+edition = "2024"
+license = "BSD-3-Clause"
+repository = "https://github.com/Spiritst/cmedia"
+rust-version = "1.88"
+
+[features]
+default = ["extended"]
+# Add Vorbis/FLAC encoders and a decoder fallback for containers missing on Windows.
+extended = ["dep:symphonia", "dep:flacenc", "dep:vorbis_rs"]
+# Exercise the non-Windows backend on Windows as well.
+portable = ["extended", "dep:soundkit-aac", "dep:mp4", "dep:mp3lame-encoder"]
+
+[dependencies]
+serde_json = "1"
+ebur128 = "0.1"
+rubato = { version = "0.16", default-features = false }
+hound = "3.5"
+symphonia = { version = "0.5.5", default-features = false, features = ["aac", "flac", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"], optional = true }
+flacenc = { version = "0.5.1", default-features = false, optional = true }
+vorbis_rs = { version = "0.5.5", default-features = false, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_MediaFoundation", "Win32_Media_Audio", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell_PropertiesSystem", "Win32_Storage_EnhancedStorage"] }
+soundkit-aac = { version = "0.14", optional = true }
+mp4 = { version = "0.14", optional = true }
+mp3lame-encoder = { version = "0.3", features = ["std"], optional = true }
+
+[target.'cfg(not(windows))'.dependencies]
+soundkit-aac = "0.14"
+mp4 = "0.14"
+mp3lame-encoder = { version = "0.3", features = ["std"] }

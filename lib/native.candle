@@ -1,0 +1,27 @@
+/// In-process audio bindings for the `cmedia` package.
+/// These ellipsis declarations are resolved by candle-media's `audio_abi!`.
+
+/// Probe one audio file and return normalized metadata JSON.
+ellipsis String audio_probe_json(String path);
+/// Convert an audio file to a target container/codec.
+ellipsis String audio_convert_json(String input, String output, String format,
+    int sampleRate, int channels, int bitrateKbps, bool overwrite);
+/// Trim a time range and encode the result.
+ellipsis String audio_trim_json(String input, String output, String format,
+    int startMs, int endMs, int sampleRate, int channels, int bitrateKbps, bool overwrite);
+/// Concatenate a JSON array of input paths.
+ellipsis String audio_merge_json(String inputsJson, String output, String format,
+    int sampleRate, int channels, int bitrateKbps, bool overwrite);
+/// Apply loudness normalization and encode.
+ellipsis String audio_normalize_json(String input, String output, String format,
+    double targetLufs, int sampleRate, int channels, int bitrateKbps, bool overwrite);
+/// Decode and return peak buckets as JSON.
+ellipsis String audio_waveform_json(String path, int buckets);
+/// Decode any input to raw PCM.
+ellipsis String audio_extract_pcm_json(String input, String output, String pcmFormat,
+    int sampleRate, int channels, bool overwrite);
+/// Encode raw PCM into a regular audio file.
+ellipsis String audio_encode_pcm_json(String inputPcm, String output, String inputFormat,
+    int sampleRate, int channels, String format, int bitrateKbps, bool overwrite);
+/// Return the supported format matrix JSON.
+ellipsis String audio_formats_json();

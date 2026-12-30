@@ -15,6 +15,7 @@ use symphonia::core::meta::{Metadata, StandardTagKey, Value as TagValue};
 use symphonia::core::probe::Hint;
 use symphonia::default::{get_codecs, get_probe};
 
+/// Merge nonbinary metadata across revisions and count attached pictures.
 fn merge_tags(tags: &mut Map<String, Value>, mut metadata: Metadata<'_>) -> usize {
     let mut pictures = 0;
     while let Some(revision) = metadata.current() {
@@ -45,6 +46,7 @@ fn merge_tags(tags: &mut Map<String, Value>, mut metadata: Metadata<'_>) -> usiz
 
 // Symphonia 0.5 parses, but does not apply, MP4 edit lists. Walk only the
 // requested boxes and never buffer mdat or trust a length outside its parent.
+/// Locate a matching child box within a bounded MP4 parent range.
 fn mp4_box(
     file: &mut File,
     parent: Range<u64>,
@@ -320,16 +322,19 @@ fn read_audio(
     ))
 }
 
+/// Stream decoded audio into a bounded peak envelope.
 pub(crate) fn waveform(path: &str, buckets: usize) -> Result<crate::Waveform, String> {
     let mut wave = crate::waveform::Envelope::new(buckets);
     read_audio(path, false, Some(&mut wave))?;
     wave.finish()
 }
 
+/// Read the selected audio stream as interleaved floating-point PCM.
 pub(crate) fn decode(path: &str) -> Result<Pcm, String> {
     read_audio(path, true, None).map(|(pcm, _)| pcm)
 }
 
+/// Return normalized stream metadata in the public probe schema.
 pub(crate) fn probe_value(path: &str) -> Result<Value, String> {
     read_audio(path, false, None).map(|(_, info)| info)
 }
@@ -338,6 +343,7 @@ pub(crate) fn probe_value(path: &str) -> Result<Value, String> {
 mod tests {
     use super::*;
 
+    /// Compare probed metadata and decoded stereo channel ordering.
     #[test]
     fn stereo_pcm_matches_probe_and_preserves_interleaving() {
         let file =
@@ -362,6 +368,7 @@ mod tests {
         assert_eq!(pcm.samples, [-1.0, 0.5, 0.0, -0.25]);
     }
 
+    /// Check that probing a blank path fails before opening a decoder.
     #[test]
     fn rejects_blank_paths() {
         assert!(

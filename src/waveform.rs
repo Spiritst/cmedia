@@ -1,8 +1,10 @@
 //! Streaming, peak-preserving envelope for the public API and GUI.
 //! A sinc-resampled mono track loses short transients and cancels opposite
 //! stereo channels. Reduce the original samples before discarding a packet.
+/// Time grid in hertz used to report the equivalent envelope length.
 pub const RATE: u32 = 4000;
 
+/// Display peaks and their duration on the envelope time grid.
 #[derive(Debug)]
 pub struct Waveform {
     /// Equivalent length at RATE, independent of the display resolution.
@@ -11,6 +13,7 @@ pub struct Waveform {
     pub peaks: Vec<f32>,
 }
 
+/// Streaming reducer that bounds storage by combining adjacent peak bins.
 pub(crate) struct Envelope {
     buckets: usize,
     limit: usize,
@@ -24,6 +27,7 @@ pub(crate) struct Envelope {
 }
 
 impl Envelope {
+    /// Choose an intermediate bin budget for the requested display width.
     pub(crate) fn new(buckets: usize) -> Self {
         Self {
             buckets,
@@ -36,6 +40,7 @@ impl Envelope {
         }
     }
 
+    /// Accumulate absolute peaks across channels without cancelling opposite phases.
     pub(crate) fn push(&mut self, rate: u32, channels: usize, data: &[f32]) -> Result<(), String> {
         if rate == 0 || channels == 0 || data.len() % channels != 0 {
             return Err("incomplete audio frame".into());
@@ -78,6 +83,7 @@ impl Envelope {
         Ok(())
     }
 
+    /// Reduce the collected peaks into display buckets and compute their time span.
     pub(crate) fn finish(self) -> Result<Waveform, String> {
         if self.frames == 0 {
             return Err("empty audio stream".into());
@@ -145,6 +151,7 @@ pub(crate) fn pcm_wav<R: std::io::Read>(
 mod tests {
     use super::*;
 
+    /// Compare the WAV fast path with standard reduction for varied bit depths and packet sizes.
     #[test]
     fn wav_matches_envelope_across_depths_and_partial_packets() {
         use hound::SampleFormat::{Float, Int};
@@ -184,6 +191,7 @@ mod tests {
         }
     }
 
+    /// Verify that peak reduction retains isolated transients and antiphase signals.
     #[test]
     fn short_antiphase_and_transient_survive() {
         let mut e = Envelope::new(8);
@@ -194,6 +202,7 @@ mod tests {
         assert_eq!(e.finish().unwrap().peaks, [0.8, 0.0]);
     }
 
+    /// Confirm that changing decoder chunk boundaries leaves long envelopes unchanged.
     #[test]
     fn packet_boundaries_do_not_change_long_envelopes() {
         let mut samples = vec![0.0; 1_750_001];

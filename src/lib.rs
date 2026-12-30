@@ -24,8 +24,11 @@ use serde_json::json;
 
 /// Interleaved frame-major samples, nominal range -1..1.
 struct Pcm {
+    /// Number of complete channel frames per second.
     pub rate: u32,
+    /// Number of interleaved samples in a single frame.
     pub channels: usize,
+    /// Channel values grouped in frame order.
     pub samples: Vec<f32>,
 }
 
@@ -223,3 +226,6 @@ macro_rules! audio_abi {
         }
     };
 }
+
+#[cfg(any(feature="native",feature="plugin"))]
+mod candle;

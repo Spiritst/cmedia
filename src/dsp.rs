@@ -7,6 +7,7 @@ use rubato::{
 
 // The PCM API carries a channel count, not a speaker mask. Use the same
 // mono, stereo, 2.1, 4.0, 5.0, 5.1, 6.1 and 7.1 order for mixing and R128.
+/// Map a channel count to the speaker order used by mixing and loudness analysis.
 fn layout(channels: usize) -> &'static [Channel] {
     use Channel::{
         Center as C, Left as L, LeftSurround as Sl, Mm135 as Br, Mp135 as Bl, Mp180 as Bc,
@@ -25,6 +26,7 @@ fn layout(channels: usize) -> &'static [Channel] {
     }
 }
 
+/// Check the sample layout before processing interleaved frames.
 fn validate(pcm: &Pcm) -> Result<(), String> {
     if layout(pcm.channels).is_empty()
         || !(1000..=768_000).contains(&pcm.rate)
@@ -38,6 +40,7 @@ fn validate(pcm: &Pcm) -> Result<(), String> {
     Ok(())
 }
 
+/// Allocate a checked, zero-filled interleaved sample buffer.
 fn buffer(frames: usize, channels: usize) -> Result<Vec<f32>, String> {
     let mut samples = Vec::new();
     samples
@@ -46,6 +49,7 @@ fn buffer(frames: usize, channels: usize) -> Result<Vec<f32>, String> {
     Ok(samples)
 }
 
+/// Remix channels using the source and destination speaker layouts.
 fn remix(pcm: &mut Pcm, channels: usize) -> Result<(), String> {
     use Channel::*;
     use std::f32::consts::FRAC_1_SQRT_2 as HALF_POWER;
@@ -99,6 +103,7 @@ fn remix(pcm: &mut Pcm, channels: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// Change sample rate with a band-limited sinc filter and compensate for delay.
 fn resample(pcm: &mut Pcm, rate: u32) -> Result<(), String> {
     let ratio = rate as f64 / pcm.rate as f64;
     let frames = pcm.samples.len() / pcm.channels;
@@ -151,6 +156,7 @@ fn resample(pcm: &mut Pcm, rate: u32) -> Result<(), String> {
     Ok(())
 }
 
+/// Adapt both sample rate and channel layout while limiting intermediate work.
 pub(crate) fn adapt(mut pcm: Pcm, rate: u32, channels: usize) -> Result<Pcm, String> {
     validate(&pcm)?;
     if layout(channels).is_empty() || !(1000..=768_000).contains(&rate) {
@@ -170,6 +176,7 @@ pub(crate) fn adapt(mut pcm: Pcm, rate: u32, channels: usize) -> Result<Pcm, Str
     Ok(pcm)
 }
 
+/// Apply one gain across channels to approach the target loudness within the peak limit.
 pub(crate) fn normalize(pcm: &mut Pcm, target: f64) -> Result<(), String> {
     validate(pcm)?;
     if !(-70.0..=0.0).contains(&target) {
@@ -237,6 +244,7 @@ pub(crate) fn normalize(pcm: &mut Pcm, target: f64) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// Generate a repeatable sinusoidal test signal at the specified frequency.
     fn tone(hz: f32, frames: usize) -> Pcm {
         Pcm {
             rate: 48000,
@@ -247,6 +255,7 @@ mod tests {
         }
     }
 
+    /// Check supported input and output channel combinations.
     #[test]
     fn remix_all_layouts() {
         for input in 1..=8 {
@@ -270,6 +279,7 @@ mod tests {
         assert_eq!(adapt(stereo, 48000, 1).unwrap().samples, [0., 0.5]);
     }
 
+    /// Verify output duration and suppression of frequencies above the new Nyquist limit.
     #[test]
     fn resampling_preserves_timing_and_rejects_aliases() {
         for rate in [8000, 44100, 96000] {
@@ -289,6 +299,7 @@ mod tests {
         assert!(out.samples[100..1500].iter().all(|s| s.abs() < 0.0001));
     }
 
+    /// Check the measured loudness target and the maximum allowed sample peak.
     #[test]
     fn measured_loudness_and_peak_ceiling() {
         let mut pcm = tone(1000., 48000);
@@ -302,6 +313,7 @@ mod tests {
         assert!((meter.true_peak(0).unwrap() - 10f64.powf(-1.5 / 20.)).abs() < 0.001);
     }
 
+    /// Verify that normalization preserves the frame count for silence and short clips.
     #[test]
     fn silence_and_short_clips_keep_their_length() {
         let mut silent = tone(0., 100);

@@ -7,6 +7,7 @@ use std::io::{BufWriter, Seek, Write};
 use std::num::NonZeroU32;
 use std::path::Path;
 
+/// Validate mono or stereo frames and encode an MP3 stream.
 pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<(), String> {
     if format != "mp3" {
         return Err(format!("unsupported audio format '{format}'"));
@@ -22,6 +23,7 @@ pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<
         .map_err(|e| format!("cannot encode MP3 to {}: {e}", path.display()))
 }
 
+/// Find the closest legal constant bit rate at the requested sample rate.
 fn bitrate(rate: u32, kbps: u32) -> Result<Bitrate, String> {
     use Bitrate::*;
     let range = match rate {
@@ -41,6 +43,7 @@ fn bitrate(rate: u32, kbps: u32) -> Result<Bitrate, String> {
     .ok_or_else(|| format!("unsupported MP3 bitrate {kbps} kbps"))
 }
 
+/// Feed PCM to LAME and flush the remaining compressed data.
 fn write_mp3(pcm: &Pcm, path: &Path, bitrate: Bitrate) -> Result<(), Box<dyn std::error::Error>> {
     let mut encoder = Builder::new()
         .ok_or("cannot allocate LAME encoder")?

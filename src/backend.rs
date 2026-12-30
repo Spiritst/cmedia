@@ -10,8 +10,10 @@ mod system {
         Media::MediaFoundation::{MF_VERSION, MFSTARTUP_FULL, MFShutdown, MFStartup},
         System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize},
     };
+    /// Thread-local COM and Media Foundation lifetime guard.
     pub(super) struct Session(bool);
     impl Session {
+        /// Start media services while respecting the host's COM apartment.
         pub(super) fn new() -> Result<Self, String> {
             // Respect the host's existing apartment, including GUI STA threads.
             unsafe {
@@ -30,6 +32,7 @@ mod system {
         }
     }
     impl Drop for Session {
+        /// Shut down media services and balance only the COM initialization owned here.
         fn drop(&mut self) {
             unsafe {
                 let _ = MFShutdown();
@@ -41,6 +44,7 @@ mod system {
     }
 }
 
+/// Choose a reader by container and retry through the alternate backend when available.
 #[cfg(all(windows, not(feature = "portable")))]
 fn read<T>(
     path: &str,
@@ -69,6 +73,7 @@ fn read<T>(
     result
 }
 
+/// Extract display peaks, using a direct PCM path for supported WAV files.
 pub(crate) fn waveform(path: &str, buckets: usize) -> Result<crate::Waveform, String> {
     // PCM WAV needs no platform codec startup. Keep the normal backend for
     // compressed WAV, nonstandard headers, or a misleading file extension.
@@ -98,6 +103,7 @@ pub(crate) fn waveform(path: &str, buckets: usize) -> Result<crate::Waveform, St
     }
 }
 
+/// Read normalized metadata through the configured codec backend.
 pub(crate) fn probe(path: &str) -> Result<Value, String> {
     #[cfg(all(windows, not(feature = "portable")))]
     {
@@ -114,6 +120,7 @@ pub(crate) fn probe(path: &str) -> Result<Value, String> {
     }
 }
 
+/// Decode interleaved samples and require at least one complete audio frame.
 pub(crate) fn decode(path: &str) -> Result<Pcm, String> {
     #[cfg(all(windows, not(feature = "portable")))]
     let pcm = read(
@@ -134,6 +141,7 @@ pub(crate) fn decode(path: &str) -> Result<Pcm, String> {
     Ok(pcm)
 }
 
+/// Quantize floating-point samples to signed 16-bit PCM and finalize a WAV file.
 fn wav(pcm: &Pcm, path: &Path) -> Result<(), hound::Error> {
     let spec = hound::WavSpec {
         channels: pcm.channels as u16,
@@ -148,6 +156,7 @@ fn wav(pcm: &Pcm, path: &Path) -> Result<(), hound::Error> {
     out.finalize()
 }
 
+/// Dispatch output to the codec enabled for the selected format.
 pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<(), String> {
     match format {
         "wav" => wav(pcm, path).map_err(|e| e.to_string()),

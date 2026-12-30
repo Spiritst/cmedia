@@ -9,6 +9,7 @@ use windows::Win32::{
 };
 use windows::core::{GUID, Interface, PCWSTR, Result as WinResult};
 
+/// Choose the Media Foundation encoding path for the requested audio container.
 pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<(), String> {
     if format != "mkv" {
         return sink(pcm, path, format, kbps);
@@ -17,6 +18,7 @@ pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<
     mkv::write(path, pcm.rate, pcm.channels, &packets).map_err(|e| e.to_string())
 }
 
+/// Describe the sample rate, channel layout and codec parameters to Media Foundation.
 fn media_type(pcm: &Pcm, subtype: &GUID, kbps: u32) -> WinResult<IMFMediaType> {
     let align = pcm.channels as u32 * 2;
     let bytes = if *subtype == MFAudioFormat_PCM {
@@ -69,6 +71,7 @@ fn media_type(pcm: &Pcm, subtype: &GUID, kbps: u32) -> WinResult<IMFMediaType> {
     }
 }
 
+/// Convert interleaved PCM to timestamped input samples for the selected encoder.
 fn feed(pcm: &Pcm, mp3: bool, mut send: impl FnMut(&IMFSample) -> WinResult<()>) -> WinResult<()> {
     // Preserve the first AAC half-frame through the encoder's overlap window.
     // Windows emits the last AAC block once the next one starts, and MP3 can
@@ -116,6 +119,7 @@ fn feed(pcm: &Pcm, mp3: bool, mut send: impl FnMut(&IMFSample) -> WinResult<()>)
     Ok(())
 }
 
+/// Stream audio samples to a Media Foundation sink writer and finalize the output.
 pub(crate) fn sink(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<(), String> {
     let (container, subtype) = match format {
         "mp3" => (MFTranscodeContainerType_MP3, MFAudioFormat_MP3),
@@ -143,6 +147,7 @@ pub(crate) fn sink(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<()
     write().map_err(|e| format!("Media Foundation {format}: {e}"))
 }
 
+/// Collect raw AAC access units for containers that supply their own framing.
 fn raw_aac(pcm: &Pcm, kbps: u32) -> WinResult<Vec<Vec<u8>>> {
     unsafe {
         let encoder: IMFTransform = CoCreateInstance(&AACMFTEncoder, None, CLSCTX_INPROC_SERVER)?;

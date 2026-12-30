@@ -8,6 +8,8 @@ repository = "https://github.com/Spiritst/cmedia"
 rust-version = "1.88"
 
 [features]
+native = []
+plugin = []
 default = ["extended"]
 # Add Vorbis/FLAC encoders and a decoder fallback for containers missing on Windows.
 extended = ["dep:symphonia", "dep:flacenc", "dep:vorbis_rs"]

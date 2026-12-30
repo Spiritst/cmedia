@@ -23,7 +23,7 @@ Candle 入口为 [`cmedia`](../lib/cmedia.candle)，Rust 后端为 `candle-media
 
 ## 发布时选择后端
 
-普通原生程序在**构建时**通过 `CANDLE_AUDIO_BACKEND` 选择运行时，不要求最终用户配置环境变量。源码 SDK 自动编译所选运行时；分发预编译 SDK 时，非默认运行时需单独放置在 `bin/audio-system/` 或 `bin/audio-portable/`。解释器使用编译 `candlec` 时链接的默认后端。此选项不切换带 DevTools 探针或内嵌 Wasm 引擎的专用运行时。
+在包目录执行 `./build.ps1`。原生程序在构建时通过 `CANDLE_AUDIO_BACKEND` 选择包内静态库，默认使用 `bin/cmedia.lib`，也支持 `bin/cmedia-system.lib` 和 `bin/cmedia-portable.lib`。解释器在首次调用时加载包内同名 DLL。发布原生程序无需携带这些库。
 
 | 模式 | 适合场景 | 能力与依赖 |
 |---|---|---|
@@ -41,7 +41,7 @@ Windows 系统路径要求系统具备 Media Foundation 及相应编解码器。
 
 ## Grandeur 集成
 
-在 Windows 上直接使用 `AudioWave(path)`，或把 `Audio.waveform(path).peaks` 传给 `wave.setPeaks(...)`。同一段音频在原生控件和包 API 中使用相同的峰值算法。默认模式下，没有可达音频接口的普通 Windows 程序会选择精简运行库。SDK 安装脚本的 `-AudioVariants` 参数会一并安装可移植运行库。
+在 Windows 上直接使用 `AudioWave(path)`，或把 `Audio.waveform(path).peaks` 传给 `wave.setPeaks(...)`。同一段音频在原生控件和包 API 中使用相同的峰值算法。没有用到音频接口的程序不链接 cmedia。
 
 控件用法见 [Grandeur](https://github.com/Spiritst/grandeur)。视频画面与音轨分开解码，容器有音轨不代表视频流也能播放。
 
@@ -85,10 +85,10 @@ AudioResult q = Audio.encodePcm("samples.pcm", "back.wav", inputFormat: "s16le",
 ## 验证
 
 ```powershell
-cargo test -p candle-media --release
-cargo test -p candle-media --release --features portable
+cargo test --locked --release
+cargo test --locked --release --features portable
 # Windows 精简版
-cargo test -p candle-media --release --no-default-features
+cargo test --locked --release --no-default-features
 ```
 
 [Rust 回归测试](../tests/engine.rs) 自行生成 WAV，验证编解码与信号，不需要外部工具。可设置 `CANDLE_AUDIO_TEST_MP4` 和 `CANDLE_AUDIO_TEST_MKV` 为带视频与 AAC 音轨的短片绝对路径。另见[公开 API](../lib/cmedia.candle) 和[后端选择](../src/backend.rs)。

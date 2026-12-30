@@ -3,6 +3,7 @@ use crate::{Pcm, backend, dsp, io};
 use serde_json::{Value, json};
 use std::path::Path;
 
+/// Resolve the canonical format from an explicit name or the output extension.
 pub(crate) fn resolve_format(format: &str, output: &str) -> Result<&'static str, String> {
     let requested = if format.trim().is_empty() {
         Path::new(output)
@@ -27,6 +28,7 @@ pub(crate) fn resolve_format(format: &str, output: &str) -> Result<&'static str,
     }
 }
 
+/// Validate sample rate and channel count before converting them to native sizes.
 pub(crate) fn layout(rate: i64, channels: i64) -> Result<(u32, usize), String> {
     if !(1000..=768000).contains(&rate) || !(1..=8).contains(&channels) {
         return Err(format!(
@@ -36,6 +38,7 @@ pub(crate) fn layout(rate: i64, channels: i64) -> Result<(u32, usize), String> {
     Ok((rate as u32, channels as usize))
 }
 
+/// Apply requested layout changes while preserving unspecified source parameters.
 pub(crate) fn adapt(pcm: Pcm, rate: i64, channels: i64) -> Result<Pcm, String> {
     let (r, c) = layout(
         if rate == 0 { pcm.rate.into() } else { rate },
@@ -51,16 +54,24 @@ pub(crate) fn adapt(pcm: Pcm, rate: i64, channels: i64) -> Result<Pcm, String> {
     dsp::adapt(pcm, r, c)
 }
 
+/// Output file settings shared by conversion and editing operations.
 pub(crate) struct Destination<'a> {
+    /// File to publish once encoding has succeeded.
     pub path: &'a str,
+    /// Canonical format after extension inference and alias resolution.
     pub format: &'static str,
+    /// Requested sample rate in hertz, or zero for automatic selection.
     pub rate: i64,
+    /// Requested channel count, or zero to let the converter choose.
     pub channels: i64,
+    /// Target bit rate in kilobits per second for lossy codecs.
     pub kbps: u32,
+    /// Whether a completed file may replace an existing destination.
     pub overwrite: bool,
 }
 
 impl<'a> Destination<'a> {
+    /// Resolve the container and choose 192 kbps when no bit rate is supplied.
     pub fn new(
         path: &'a str,
         format: &str,
@@ -84,6 +95,7 @@ impl<'a> Destination<'a> {
         })
     }
 
+    /// Adapt source samples to the requested layout and codec constraints.
     pub fn prepare(&self, pcm: Pcm) -> Result<Pcm, String> {
         // With no explicit rate, choose a legal clock for compressed audio.
         let mut rate = self.rate;
@@ -116,6 +128,7 @@ impl<'a> Destination<'a> {
         adapt(pcm, rate, channels)
     }
 
+    /// Encode through a temporary file and attach the published output metadata.
     pub fn save(&self, pcm: &Pcm, mut fields: Value) -> Result<Value, String> {
         if pcm.samples.is_empty() || pcm.channels == 0 || pcm.samples.len() % pcm.channels != 0 {
             return Err("no complete audio frames to encode".into());
@@ -137,6 +150,7 @@ impl<'a> Destination<'a> {
     }
 }
 
+/// Decode, adapt and write a file, returning the standard Candle JSON response.
 pub(crate) fn convert_json(
     input: &str,
     output: &str,

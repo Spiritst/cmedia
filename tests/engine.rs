@@ -9,11 +9,13 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// Per-test directory for source fixtures and converted outputs.
 struct TempDir {
     path: PathBuf,
 }
 
 impl TempDir {
+    /// Create an isolated directory with a descriptive test label.
     fn new(label: &str) -> Self {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -29,15 +31,18 @@ impl TempDir {
 }
 
 impl Drop for TempDir {
+    /// Remove the fixtures and output files when the test ends.
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
     }
 }
 
+/// Parse a backend JSON response and include its text in case of a failure.
 fn parse(text: &str) -> Value {
     serde_json::from_str(text).unwrap_or_else(|e| panic!("invalid JSON response {text:?}: {e}"))
 }
 
+/// Write 800 milliseconds of a stereo 440 Hz tone as a 16-bit WAV.
 fn make_wav(path: &Path) {
     let rate = 44_100u32;
     let frames = rate * 8 / 10;
@@ -63,6 +68,7 @@ fn make_wav(path: &Path) {
     std::fs::write(path, wav).unwrap();
 }
 
+/// Check the duration and frequency of an extracted test tone.
 fn check_tone(pcm: &Path, rate: usize, duration_ms: usize, tolerance_ms: usize) {
     let bytes = std::fs::read(pcm).unwrap();
     assert_eq!(bytes.len() % 2, 0);
@@ -90,6 +96,7 @@ fn check_tone(pcm: &Path, rate: usize, duration_ms: usize, tolerance_ms: usize) 
     );
 }
 
+/// Decode a generated file and compare its length with the expected duration.
 fn check_decoded(path: &Path, duration_ms: usize, tolerance_ms: usize) {
     let mut name = path.as_os_str().to_owned();
     name.push(".pcm");
@@ -106,22 +113,27 @@ fn check_decoded(path: &Path, duration_ms: usize, tolerance_ms: usize) {
     check_tone(&pcm, 44100, duration_ms, tolerance_ms);
 }
 
+/// Read a required string field from a response.
 fn s<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
+/// Read a required integer field from a response.
 fn i(value: &Value, key: &str) -> i64 {
     value.get(key).and_then(Value::as_i64).unwrap_or(-1)
 }
 
+/// Read a required floating-point field from a response.
 fn f(value: &Value, key: &str) -> f64 {
     value.get(key).and_then(Value::as_f64).unwrap_or(-1.0)
 }
 
+/// Convert a fixture path to the string accepted by the public API.
 fn path_text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+/// Exercise probing, conversion, editing and raw PCM operations end to end.
 #[test]
 #[cfg(feature = "extended")]
 fn complete_audio_workflow() {
@@ -470,6 +482,7 @@ fn complete_audio_workflow() {
     );
 }
 
+/// Verify audio extraction from a container that also carries video.
 #[test]
 fn extract_audio_from_video() {
     let root = TempDir::new("video");
@@ -502,6 +515,7 @@ fn extract_audio_from_video() {
     }
 }
 
+/// Check the formats provided by the system audio backend.
 #[test]
 #[cfg(not(feature = "extended"))]
 fn system_formats() {

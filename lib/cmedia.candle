@@ -1,60 +1,60 @@
 /// A native, general-purpose media library for Candle.
 ///
-/// Candle Media (cmedia) 音频处理库：WAV / OGG / MP3 / FLAC / AAC / M4A / MP4 / MKV。
+/// Candle Media handles audio in WAV, OGG, MP3, FLAC, AAC, M4A, MP4 and MKV files.
 ///
-/// 在进程内完成编解码和音频编辑，不启动外部程序。
+/// Decoding, editing and encoding run in process without launching another program.
 import cmedia.native;
 
-/// 音频操作错误。`message` 可直接读取或打印。
+/// An audio operation failed. Read the message directly or print the exception.
 class AudioError {
-    /// 面向调用者的错误说明。
+    /// Diagnostic intended for the caller.
     final String message;
 
-    /// 创建带说明的音频错误。
+    /// Attach a diagnostic to the error.
     AudioError(this.message);
 
-    /// 返回错误说明。
+    /// Return the original diagnostic.
     String toString() => this.message;
 }
 
-/// 一个音频文件的规范化元数据。
+/// Normalized metadata for an audio file.
 final class AudioInfo {
-    /// 输入路径。
+    /// Source file path.
     String path = "";
-    /// 容器格式名，例如 `mp3`、`wav`、`ogg`、`flac`、`aac`。
+    /// Short container identifier such as mp3, wav, ogg, flac or aac.
     String format = "";
-    /// 容器格式的长名称。
+    /// Descriptive container name.
     String formatLong = "";
-    /// 音频编码器名，例如 `mp3`、`pcm_s16le`、`vorbis`、`flac`、`aac`。
+    /// Short codec identifier such as mp3, pcm_s16le, vorbis, flac or aac.
     String codec = "";
-    /// 音频编码器长名称。
+    /// Descriptive name of the audio codec.
     String codecLong = "";
-    /// 采样率（Hz）。
+    /// Sample rate in hertz.
     int sampleRate = 0;
-    /// 声道数。
+    /// Number of audio channels.
     int channels = 0;
-    /// 声道布局，例如 `stereo`、`mono`。
+    /// Speaker arrangement, such as stereo or mono.
     String channelLayout = "";
-    /// 样本格式，例如 `fltp`、`s16`。
+    /// Sample representation, such as fltp or s16.
     String sampleFormat = "";
-    /// 平均码率（bit/s）。
+    /// Average bit rate in bits per second.
     int bitRate = 0;
-    /// 时长（毫秒）。
+    /// Playback duration in milliseconds.
     double durationMs = 0.0;
-    /// 文件大小（字节）。
+    /// File size in bytes.
     int sizeBytes = 0;
-    /// 每样本位数。
+    /// Bits per encoded sample.
     int bitsPerSample = 0;
-    /// 每原始样本位数。
+    /// Bits of precision in the original sample.
     int bitsPerRawSample = 0;
-    /// 起始时间（毫秒）。
+    /// Stream start time in milliseconds.
     double startTimeMs = 0.0;
-    /// 容器与流标签的合并映射。
+    /// Combined tags from the container and the audio stream.
     Map<String, String> tags = Map<String, String>();
-    /// 文件中全部流数量（含视频/字幕等）。
+    /// Total number of streams, including video and subtitles.
     int streamCount = 0;
 
-    /// 从已解析的 JSON 文档填充字段。
+    /// Populate metadata from the parsed probe response.
     static AudioInfo fromDoc(JsonDoc doc) {
         AudioInfo info = AudioInfo();
         info.path = doc.get("path").asString();
@@ -81,87 +81,87 @@ final class AudioInfo {
         return info;
     }
 
-    /// 时长（秒）。
+    /// Return the duration in seconds.
     double durationSeconds() => this.durationMs / 1000.0;
-    /// 是否为无损 PCM/FLAC 编码。
+    /// Identify PCM and FLAC as lossless formats.
     bool isLossless() => this.codec.startsWith("pcm_") || this.codec == "flac" || this.codec == "alac";
 }
 
-/// `Audio.tryProbe` 的结果：成功有 `info`，失败有 `error`。
+/// Result of Audio.tryProbe, with metadata on success or a diagnostic on failure.
 final class AudioProbeResult {
-    /// 成功解析的音频信息，失败时为 `null`。
+    /// Parsed audio metadata, or null on failure.
     AudioInfo? info = null;
-    /// 失败原因，成功时为空串。
+    /// Diagnostic text, empty when probing succeeds.
     String error = "";
 
-    /// 是否成功。
+    /// Whether probing produced metadata.
     bool valid() => this.info != null;
 }
 
-/// 一次文件操作的结果。失败时 `ok == false` 且 `error` 非空。
+/// Outcome of a file operation. A failed operation sets ok to false and supplies a diagnostic.
 final class AudioResult {
-    /// 是否成功。
+    /// Whether the requested operation succeeded.
     bool ok = false;
-    /// 失败原因。
+    /// Explanation of a failed operation.
     String error = "";
-    /// 输入路径（转换/裁剪/归一化等适用时）。
+    /// Source file for operations such as conversion, trimming and normalization.
     String input = "";
-    /// 输出文件路径。
+    /// Destination file path.
     String output = "";
-    /// 输出规范格式名。
+    /// Canonical output format name.
     String format = "";
-    /// 输出文件大小（字节）。
+    /// Output file size in bytes.
     int sizeBytes = 0;
-    /// 输出采样率（相关操作适用时）。
+    /// Output sample rate in hertz when applicable.
     int sampleRate = 0;
-    /// 输出声道数（相关操作适用时）。
+    /// Number of output channels when applicable.
     int channels = 0;
-    /// 目标码率（kbps，相关操作适用时）。
+    /// Requested output bit rate in kilobits per second when applicable.
     int bitrateKbps = 0;
-    /// 裁剪开始毫秒。
+    /// Start of the trimmed interval in milliseconds.
     int startMs = 0;
-    /// 裁剪结束毫秒。
+    /// End of the trimmed interval in milliseconds.
     int endMs = -1;
-    /// 响度归一化目标 LUFS。
+    /// Loudness target in LUFS for normalization.
     double targetLufs = 0.0;
-    /// 合并输入数量。
+    /// Number of source files joined by a merge.
     int inputCount = 0;
-    /// 原始 PCM 格式（提取时）或输入 PCM 格式（编码时）。
+    /// Raw PCM format extracted or supplied to the encoder.
     String pcmFormat = "";
-    /// 输入 PCM 格式（编码时）。
+    /// Sample representation supplied to the PCM encoder.
     String inputFormat = "";
 
-    /// 是否成功。
+    /// Report whether the operation completed successfully.
     bool valid() => this.ok;
 }
 
-/// 解码音频得到的波形峰值。
+/// Peak envelope of a decoded audio stream.
 final class AudioWaveform {
-    /// 是否成功。
+    /// Whether waveform extraction succeeded.
     bool ok = false;
-    /// 失败原因。
+    /// Diagnostic text for failed extraction.
     String error = "";
-    /// 源文件路径。
+    /// Audio source used to compute the envelope.
     String path = "";
-    /// 请求的桶数量。
+    /// Requested number of time buckets.
     int buckets = 0;
-    /// 换算到 4 kHz 时间网格的包络样本数。
+    /// Envelope length expressed on the 4 kHz time grid.
     int sampleCount = 0;
-    /// 峰值采样率，固定 4000。
+    /// Sampling frequency of the envelope, fixed at 4000 Hz.
     int sampleRate = 4000;
-    /// 每个桶的 `max(abs(sample))`，范围 0 到 1。
+    /// Largest absolute sample in each bucket, clamped to the range from zero to one.
     List<double> peaks = [];
 
-    /// 是否成功。
+    /// Report whether the waveform is available.
     bool valid() => this.ok;
 }
 
-/// 音频处理的静态门面。
+/// File conversion, editing, metadata and waveform operations.
 final class Audio {
-    /// 本包版本。
+    /// Return the installed package version.
     static String version() => "0.1.0";
 
-    /// 当前转换矩阵支持的规范格式。
+    /// List canonical formats from the active conversion matrix.
     static List<String> formats() {
         JsonDoc doc = Json.parse(audio_formats_json());
         JsonValue items = doc.get("formats");
@@ -171,10 +171,10 @@ final class Audio {
         return names;
     }
 
-    /// 返回原生后端报告的转换矩阵 JSON。
+    /// Return the native backend's conversion matrix as JSON.
     static String formatsJson() => audio_formats_json();
 
-    /// 读取音频元数据，失败时抛出 [AudioError]。
+    /// Read audio metadata or throw an AudioError if probing fails.
     static AudioInfo probe(String path) {
         String text = audio_probe_json(path);
         JsonDoc doc = Json.parse(text);
@@ -190,7 +190,7 @@ final class Audio {
         return info;
     }
 
-    /// 不抛异常地探测音频；失败原因放在 [AudioProbeResult.error]。
+    /// Probe without throwing. AudioProbeResult.error holds the failure diagnostic.
     static AudioProbeResult tryProbe(String path) {
         AudioProbeResult result = AudioProbeResult();
         try {
@@ -201,7 +201,7 @@ final class Audio {
         return result;
     }
 
-    /// 解析原生操作返回的 JSON。
+    /// Decode a file operation's JSON response into a typed result.
     private static AudioResult parseResult(String text) {
         AudioResult result = AudioResult();
         JsonDoc doc = Json.parse(text);
@@ -229,78 +229,78 @@ final class Audio {
         return result;
     }
 
-    /// 通用格式转换。`format` 为空时由输出文件扩展名推断；
-    /// `sampleRate/channels/bitrateKbps` 为 0 时保留/使用默认值。
+    /// Convert audio, inferring an omitted format from the destination extension.
+    /// Zero sample rate, channel count or bit rate keeps the source setting or selects a codec default.
     static AudioResult convert(String input, String output, {String format = "",
             int sampleRate = 0, int channels = 0, int bitrateKbps = 0, bool overwrite = false}) {
         return Audio.parseResult(audio_convert_json(input, output, format, sampleRate, channels,
             bitrateKbps, overwrite));
     }
 
-    /// 转成 WAV（默认 16 位 PCM）。
+    /// Encode a WAV file using 16-bit PCM by default.
     static AudioResult toWav(String input, String output, {int sampleRate = 0, int channels = 0,
             bool overwrite = false}) {
         return Audio.convert(input, output, format: "wav", sampleRate: sampleRate, channels: channels,
             overwrite: overwrite);
     }
 
-    /// 转成 OGG Vorbis，默认 192 kbps。
+    /// Encode OGG Vorbis at 192 kbps by default.
     static AudioResult toOgg(String input, String output, {int bitrateKbps = 192, int sampleRate = 0,
             int channels = 0, bool overwrite = false}) {
         return Audio.convert(input, output, format: "ogg", sampleRate: sampleRate, channels: channels,
             bitrateKbps: bitrateKbps, overwrite: overwrite);
     }
 
-    /// 转成 MP3，默认 192 kbps。
+    /// Encode MP3 audio at 192 kbps by default.
     static AudioResult toMp3(String input, String output, {int bitrateKbps = 192, int sampleRate = 0,
             int channels = 0, bool overwrite = false}) {
         return Audio.convert(input, output, format: "mp3", sampleRate: sampleRate, channels: channels,
             bitrateKbps: bitrateKbps, overwrite: overwrite);
     }
 
-    /// 转成 FLAC（无损）。
+    /// Encode lossless FLAC audio.
     static AudioResult toFlac(String input, String output, {int sampleRate = 0, int channels = 0,
             bool overwrite = false}) {
         return Audio.convert(input, output, format: "flac", sampleRate: sampleRate, channels: channels,
             overwrite: overwrite);
     }
 
-    /// 转成 ADTS AAC，默认 192 kbps。
+    /// Encode AAC in ADTS frames at 192 kbps by default.
     static AudioResult toAac(String input, String output, {int bitrateKbps = 192, int sampleRate = 0,
             int channels = 0, bool overwrite = false}) {
         return Audio.convert(input, output, format: "aac", sampleRate: sampleRate, channels: channels,
             bitrateKbps: bitrateKbps, overwrite: overwrite);
     }
 
-    /// 转成 AAC-in-M4A，默认 192 kbps。
+    /// Encode AAC in an M4A container at 192 kbps by default.
     static AudioResult toM4a(String input, String output, {int bitrateKbps = 192, int sampleRate = 0,
             int channels = 0, bool overwrite = false}) {
         return Audio.convert(input, output, format: "m4a", sampleRate: sampleRate, channels: channels,
             bitrateKbps: bitrateKbps, overwrite: overwrite);
     }
 
-    /// 转成只包含 AAC 音频轨的 MP4 容器（192 kbps）。
+    /// Write an audio-only MP4 with AAC at 192 kbps by default.
     static AudioResult toMp4(String input, String output, {int bitrateKbps = 192, int sampleRate = 0,
             int channels = 0, bool overwrite = false}) {
         return Audio.convert(input, output, format: "mp4", sampleRate: sampleRate, channels: channels,
             bitrateKbps: bitrateKbps, overwrite: overwrite);
     }
 
-    /// 转成只包含 AAC 音频轨的 Matroska 容器（192 kbps）。
+    /// Write an audio-only Matroska file with AAC at 192 kbps by default.
     static AudioResult toMkv(String input, String output, {int bitrateKbps = 192, int sampleRate = 0,
             int channels = 0, bool overwrite = false}) {
         return Audio.convert(input, output, format: "mkv", sampleRate: sampleRate, channels: channels,
             bitrateKbps: bitrateKbps, overwrite: overwrite);
     }
 
-    /// 裁剪 [startMs, endMs) 区间并编码。`endMs < 0` 表示直到文件末尾。
+    /// Encode the interval from startMs up to but excluding endMs. A negative endMs selects the rest of the file.
     static AudioResult trim(String input, String output, int startMs, {int endMs = -1, String format = "",
             int sampleRate = 0, int channels = 0, int bitrateKbps = 0, bool overwrite = false}) {
         return Audio.parseResult(audio_trim_json(input, output, format, startMs, endMs, sampleRate,
             channels, bitrateKbps, overwrite));
     }
 
-    /// 按给定顺序拼接多个音频文件，输出参数 0 表示沿用第一个输入。
+    /// Concatenate files in order. Zero output settings inherit the first input's parameters.
     static AudioResult merge(List<String> inputs, String output, {String format = "", int sampleRate = 0,
             int channels = 0, int bitrateKbps = 0, bool overwrite = false}) {
         String inputsJson = "[";
@@ -313,14 +313,14 @@ final class Audio {
             bitrateKbps, overwrite));
     }
 
-    /// 依据 EBU R128 测量响度并调整增益，默认目标 -16 LUFS。
+    /// Measure EBU R128 loudness and adjust gain toward a default of -16 LUFS.
     static AudioResult normalize(String input, String output, {double targetLufs = -16.0, String format = "",
             int sampleRate = 0, int channels = 0, int bitrateKbps = 0, bool overwrite = false}) {
         return Audio.parseResult(audio_normalize_json(input, output, format, targetLufs, sampleRate,
             channels, bitrateKbps, overwrite));
     }
 
-    /// 分块解码并返回各声道的绝对峰值。`buckets` 建议 32 到 4096。
+    /// Decode in chunks and measure absolute peaks across channels. Use 32 to 4096 buckets for typical displays.
     static AudioWaveform waveform(String path, {int buckets = 256}) {
         String text = audio_waveform_json(path, buckets);
         AudioWaveform result = AudioWaveform();
@@ -343,14 +343,14 @@ final class Audio {
         return result;
     }
 
-    /// 解码成原始 PCM 文件。`pcmFormat` 支持 u8/s16le/s24le/s32le/f32le/f64le。
+    /// Extract raw PCM in u8, s16le, s24le, s32le, f32le or f64le format.
     static AudioResult extractPcm(String input, String output, {String pcmFormat = "s16le",
             int sampleRate = 0, int channels = 0, bool overwrite = false}) {
         return Audio.parseResult(audio_extract_pcm_json(input, output, pcmFormat, sampleRate, channels,
             overwrite));
     }
 
-    /// 把原始 PCM 文件编码为 WAV/OGG/MP3/FLAC/AAC/M4A。
+    /// Encode raw PCM as WAV, OGG, MP3, FLAC, AAC or M4A.
     static AudioResult encodePcm(String inputPcm, String output, {String inputFormat = "s16le",
             int sampleRate = 44100, int channels = 2, String format = "", int bitrateKbps = 0,
             bool overwrite = false}) {

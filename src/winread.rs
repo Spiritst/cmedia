@@ -20,6 +20,7 @@ use windows::{
 
 const AUDIO: u32 = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
 
+/// Open a validated file and return its reader, Windows path and byte count.
 fn open(path: &str) -> Result<(IMFSourceReader, HSTRING, u64), String> {
     if path.trim().is_empty() {
         return Err("input path is empty".into());
@@ -35,6 +36,7 @@ fn open(path: &str) -> Result<(IMFSourceReader, HSTRING, u64), String> {
     Ok((reader, name, file.len()))
 }
 
+/// Extract the sample rate and channel count from an audio media type.
 fn dimensions(mt: &IMFMediaType) -> windows::core::Result<(u32, usize)> {
     unsafe {
         Ok((
@@ -44,6 +46,7 @@ fn dimensions(mt: &IMFMediaType) -> windows::core::Result<(u32, usize)> {
     }
 }
 
+/// Request floating-point PCM and read back the negotiated layout.
 fn float_format(reader: &IMFSourceReader) -> windows::core::Result<(u32, usize)> {
     unsafe {
         let mt = reader.GetCurrentMediaType(AUDIO)?;
@@ -59,11 +62,13 @@ fn float_format(reader: &IMFSourceReader) -> windows::core::Result<(u32, usize)>
     }
 }
 
+/// Decode the selected audio stream into an owned PCM buffer.
 pub(crate) fn decode(path: &str) -> Result<Pcm, String> {
     let (reader, _, _) = open(path)?;
     read_pcm(&reader, None).map_err(|e| format!("Media Foundation cannot decode {path}: {e}"))
 }
 
+/// Stream samples to the peak accumulator without retaining a full audio buffer.
 pub(crate) fn waveform(path: &str, buckets: usize) -> Result<crate::Waveform, String> {
     let (reader, _, _) = open(path)?;
     let mut wave = crate::waveform::Envelope::new(buckets);
@@ -72,6 +77,7 @@ pub(crate) fn waveform(path: &str, buckets: usize) -> Result<crate::Waveform, St
     wave.finish()
 }
 
+/// Read audio packets into either a waveform reducer or interleaved PCM storage.
 fn read_pcm(
     reader: &IMFSourceReader,
     mut wave: Option<&mut crate::waveform::Envelope>,
@@ -139,6 +145,7 @@ fn read_pcm(
     }
 }
 
+/// Translate available Windows shell properties into audio metadata tags.
 fn tags(name: &HSTRING) -> Map<String, Value> {
     let mut tags = Map::new();
     unsafe {
@@ -171,6 +178,7 @@ fn tags(name: &HSTRING) -> Map<String, Value> {
     tags
 }
 
+/// Read presentation duration in milliseconds when the source supplies it.
 fn duration_ms(reader: &IMFSourceReader) -> Option<f64> {
     unsafe {
         let mut prop = reader
@@ -184,6 +192,7 @@ fn duration_ms(reader: &IMFSourceReader) -> Option<f64> {
 
 // MF estimates raw ADTS duration from bitrate, which is inaccurate for VBR.
 // Walk the compressed packets (no decoder or PCM allocation) for their end time.
+/// Estimate duration from packet timing when container duration is unavailable.
 fn packet_duration_ms(reader: &IMFSourceReader) -> Option<f64> {
     let mut end = 0;
     unsafe {
@@ -212,6 +221,7 @@ fn packet_duration_ms(reader: &IMFSourceReader) -> Option<f64> {
     }
 }
 
+/// Map a Media Foundation subtype and precision to a short codec identifier.
 #[allow(non_upper_case_globals)]
 fn codec_name(subtype: GUID, bits: u32) -> &'static str {
     match subtype {
@@ -239,6 +249,7 @@ fn codec_name(subtype: GUID, bits: u32) -> &'static str {
     }
 }
 
+/// Assemble the normalized probe response from native stream and container metadata.
 pub(crate) fn probe_value(path: &str) -> Result<Value, String> {
     let (reader, name, size) = open(path)?;
     let native = unsafe { reader.GetNativeMediaType(AUDIO, 0) }

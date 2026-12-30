@@ -13,6 +13,7 @@ mod mkv;
 
 const FRAME: usize = 1024;
 
+/// Encode AAC-LC packets and package them in ADTS, MP4 or Matroska.
 pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<(), String> {
     let channels = u8::try_from(pcm.channels).map_err(|_| "Invalid AAC channel count")?;
     let bitrate = kbps.checked_mul(1000).ok_or("AAC bitrate overflow")?;
@@ -57,6 +58,7 @@ pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<
     }
 }
 
+/// Write an MP4 audio track with decoder configuration and per-packet timing.
 fn write_mp4(path: &Path, config: AacLcEncoderConfig, packets: Vec<Vec<u8>>) -> mp4::Result<()> {
     // Use the sample clock for both track and movie to avoid rounding durations.
     let movie = Mp4Config {

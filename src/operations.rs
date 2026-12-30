@@ -7,6 +7,7 @@ use crate::{
 use serde_json::json;
 use std::io::{BufWriter, Write};
 
+/// Trim the requested millisecond interval and encode the retained samples.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn trim_json(
     input: &str,
@@ -47,6 +48,7 @@ pub(crate) fn trim_json(
     })
 }
 
+/// Concatenate the supplied files in order using a common sample layout.
 pub(crate) fn merge_json(
     inputs: &str,
     output: &str,
@@ -76,6 +78,7 @@ pub(crate) fn merge_json(
     })
 }
 
+/// Adjust integrated loudness and encode the normalized audio.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn normalize_json(
     input: &str,
@@ -98,6 +101,7 @@ pub(crate) fn normalize_json(
     })
 }
 
+/// Return peak buckets and envelope timing in the Candle waveform response.
 pub(crate) fn waveform_json(path: &str, buckets: i64) -> String {
     io::response(|| {
         let wave = crate::waveform(path, usize::try_from(buckets).unwrap_or(0))?;
@@ -108,6 +112,7 @@ pub(crate) fn waveform_json(path: &str, buckets: i64) -> String {
     })
 }
 
+/// Look up the number of bytes occupied by one raw PCM sample.
 fn width(fmt: &str) -> Result<usize, String> {
     match fmt {
         "u8" => Ok(1),
@@ -119,6 +124,7 @@ fn width(fmt: &str) -> Result<usize, String> {
     }
 }
 
+/// Serialize normalized samples in the requested raw PCM representation.
 fn write_samples(pcm: &Pcm, fmt: &str, out: &mut impl Write) -> std::io::Result<()> {
     for &x in &pcm.samples {
         match fmt {
@@ -136,6 +142,7 @@ fn write_samples(pcm: &Pcm, fmt: &str, out: &mut impl Write) -> std::io::Result<
     out.flush()
 }
 
+/// Decode an audio file and publish interleaved raw samples.
 pub(crate) fn extract_pcm_json(
     input: &str,
     output: &str,
@@ -157,6 +164,7 @@ pub(crate) fn extract_pcm_json(
     })
 }
 
+/// Validate frame boundaries and unpack raw PCM bytes into floating-point samples.
 fn read_samples(bytes: &[u8], fmt: &str, channels: usize) -> Result<Vec<f32>, String> {
     let size = width(fmt)?;
     if bytes.is_empty() || bytes.len() % (size * channels) != 0 {
@@ -184,6 +192,7 @@ fn read_samples(bytes: &[u8], fmt: &str, channels: usize) -> Result<Vec<f32>, St
         .collect()
 }
 
+/// Interpret raw input using the supplied layout and encode it to a media file.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn encode_pcm_json(
     input: &str,
@@ -216,6 +225,7 @@ pub(crate) fn encode_pcm_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Check sample conversion through the supported raw PCM formats.
     #[test]
     fn pcm_roundtrip() {
         let pcm = Pcm {

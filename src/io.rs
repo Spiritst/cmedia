@@ -25,6 +25,7 @@ pub(crate) fn success_json(mut fields: serde_json::Map<String, Value>) -> String
     Value::Object(fields).to_string()
 }
 
+/// Reject blank paths, missing inputs and directories before invoking a decoder.
 pub(crate) fn validate_input(path: &str) -> Result<(), String> {
     if path.trim().is_empty() {
         return Err("input path is empty".into());
@@ -127,6 +128,7 @@ impl TempOutput {
 }
 
 impl Drop for TempOutput {
+    /// Remove the temporary output if publication did not complete.
     fn drop(&mut self) {
         if !self.committed {
             let _ = std::fs::remove_file(&self.temp);

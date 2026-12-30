@@ -4,6 +4,7 @@ use std::path::Path;
 
 // EBML element IDs already include their marker; sizes use the shortest VINT
 // that leaves the all-ones value reserved for an unknown length.
+/// Append an EBML element with its variable-length payload size.
 fn element(out: &mut Vec<u8>, id: u32, value: &[u8]) {
     out.extend_from_slice(&id.to_be_bytes()[(id.leading_zeros() / 8) as usize..]);
     let len = value.len() as u64;
@@ -16,6 +17,7 @@ fn element(out: &mut Vec<u8>, id: u32, value: &[u8]) {
     out.extend_from_slice(value);
 }
 
+/// Wrap AAC access units in an audio-only Matroska file.
 pub(crate) fn write(
     path: &Path,
     rate: u32,

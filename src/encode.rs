@@ -4,6 +4,7 @@ use std::io::{BufWriter, Seek, Write};
 use std::num::{NonZeroU8, NonZeroU32};
 use std::path::Path;
 
+/// Dispatch extended audio formats to the Vorbis or FLAC writer.
 pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<(), String> {
     if !(1..=8).contains(&pcm.channels)
         || pcm.rate == 0
@@ -28,8 +29,10 @@ pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<
     })
 }
 
+/// Propagate filesystem and codec errors through a common result.
 type EncodeResult = Result<(), Box<dyn std::error::Error>>;
 
+/// Encode the interleaved input as an Ogg Vorbis stream.
 fn vorbis(pcm: &Pcm, path: &Path, kbps: u32) -> EncodeResult {
     use vorbis_rs::{
         VorbisBitrateManagementStrategy as Strategy, VorbisEncoderBuilder, VorbisError,
@@ -83,6 +86,7 @@ fn vorbis(pcm: &Pcm, path: &Path, kbps: u32) -> EncodeResult {
     Ok(())
 }
 
+/// Prepare PCM samples for lossless FLAC compression and write the stream.
 fn flac(pcm: &Pcm, path: &Path) -> EncodeResult {
     use flacenc::bitsink::ByteSink;
     use flacenc::component::{BitRepr, Stream};

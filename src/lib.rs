@@ -2,11 +2,19 @@
 
 #[cfg(all(windows, not(feature = "portable")))]
 mod aac;
+#[cfg(not(target_arch = "wasm32"))]
 mod backend;
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_arch = "wasm32")]
+use web::{backend, fs, io};
+#[cfg(not(target_arch = "wasm32"))]
+use std::fs;
 mod convert;
 mod dsp;
 #[cfg(feature = "extended")]
 mod encode;
+#[cfg(not(target_arch = "wasm32"))]
 mod io;
 mod operations;
 mod waveform;
@@ -14,6 +22,7 @@ pub use waveform::Waveform;
 #[cfg(any(not(windows), feature = "portable"))]
 mod portable_aac;
 #[cfg(any(not(windows), feature = "portable"))]
+#[cfg(not(target_arch = "wasm32"))]
 mod portable_mp3;
 #[cfg(feature = "extended")]
 mod probe;
@@ -200,7 +209,9 @@ pub fn audio_formats_json() -> String {
             {"name": "mkv", "codec": "aac", "lossless": false, "extensions": ["mkv", "matroska"]}
         ]
     });
-    if !cfg!(feature = "extended") {
+    if cfg!(target_arch = "wasm32") {
+        result["backend"] = json!("web");
+    } else if !cfg!(feature = "extended") {
         if let Some(formats) = result["formats"].as_array_mut() {
             formats.retain(|f| f["name"] != "ogg" && f["name"] != "flac");
         }

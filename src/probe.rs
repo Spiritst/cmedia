@@ -3,7 +3,10 @@
 use crate::Pcm;
 use crate::io::validate_input;
 use serde_json::{Map, Value, json};
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs::File;
+#[cfg(target_arch = "wasm32")]
+type File = std::io::Cursor<std::sync::Arc<[u8]>>;
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::ops::Range;
 use symphonia::core::audio::SampleBuffer;
@@ -14,6 +17,15 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::{Metadata, StandardTagKey, Value as TagValue};
 use symphonia::core::probe::Hint;
 use symphonia::default::{get_codecs, get_probe};
+
+#[cfg(not(target_arch = "wasm32"))]
+fn open(path: &str) -> std::io::Result<File> {
+    File::open(path)
+}
+#[cfg(target_arch = "wasm32")]
+fn open(path: &str) -> std::io::Result<File> {
+    crate::fs::read(path).map(File::new)
+}
 
 /// Merge nonbinary metadata across revisions and count attached pictures.
 fn merge_tags(tags: &mut Map<String, Value>, mut metadata: Metadata<'_>) -> usize {
@@ -91,7 +103,7 @@ fn mp4_edit(
     rate: u32,
     base: symphonia::core::units::TimeBase,
 ) -> Option<(u64, u64)> {
-    let mut file = File::open(path).ok()?;
+    let mut file = open(path).ok()?;
     let moov = mp4_box(&mut file, 0..size, b"moov", 0)?;
     let mvhd = mp4_box(&mut file, moov.clone(), b"mvhd", 0)?;
     let trak = mp4_box(&mut file, moov, b"trak", track)?;
@@ -144,8 +156,11 @@ fn read_audio(
     mut wave: Option<&mut crate::waveform::Envelope>,
 ) -> Result<(Pcm, Value), String> {
     validate_input(path)?;
-    let mut file = File::open(path).map_err(|e| format!("open {path}: {e}"))?;
+    let mut file = open(path).map_err(|e| format!("open {path}: {e}"))?;
+    #[cfg(not(target_arch = "wasm32"))]
     let size = file.metadata().map_err(|e| e.to_string())?.len();
+    #[cfg(target_arch = "wasm32")]
+    let size = file.get_ref().len() as u64;
     let mut header = [0; 12];
     file.read_exact(&mut header)
         .map_err(|e| format!("read {path}: {e}"))?;
@@ -266,6 +281,10 @@ fn read_audio(
                     )?;
                 }
                 continue;
+            }
+            #[cfg(target_arch = "wasm32")]
+            if samples.len().saturating_add(needed) > 64 * 1024 * 1024 {
+                return Err("Decoded PCM exceeds 256 MiB".into());
             }
             samples.extend(buffer.samples().iter().map(|x| {
                 if x.is_finite() {

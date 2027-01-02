@@ -108,6 +108,7 @@ impl Envelope {
 
 /// Read uncompressed WAV in bounded, channel-aligned packets. Using the same
 /// envelope as the platform decoders preserves short peaks across chunk edges.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn pcm_wav<R: std::io::Read>(
     mut reader: hound::WavReader<R>,
     buckets: usize,

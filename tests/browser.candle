@@ -1,0 +1,44 @@
+import cmedia;
+import browser_files;
+import typed_data;
+
+void check(bool condition, String what) {
+    if (!condition) { throw StateError("Cmedia failure: " + what); }
+}
+
+/// Use deterministic interleaved PCM to exercise the complete in-browser pipeline.
+int main() {
+    Uint8List raw = Uint8List(44100);
+    for (int i = 0; i < raw.length; i += 2) {
+        raw[i+1] = (i % 80 < 40) ? 16 : 240;
+    }
+    check(BrowserFiles.writeBuffer("in.raw", raw), "source");
+    AudioResult encoded = Audio.encodePcm("in.raw", "source.wav", sampleRate:44100, channels:1);
+    check(encoded.ok, encoded.error);
+    AudioInfo info = Audio.probe("source.wav");
+    check(info.sampleRate == 44100 && info.channels == 1 && info.durationMs == 500.0, "probe");
+    List<String> formats = Audio.formats();
+    check(formats.length == 8, "codecs");
+    for (String format in formats) {
+        String name = "out." + format;
+        AudioResult out = Audio.convert("source.wav", name);
+        check(out.ok && out.sizeBytes == BrowserFiles.size(name), format + " " + out.error);
+        AudioInfo decoded = Audio.probe(name);
+        check(decoded.sampleRate == 44100 && decoded.durationMs >= 460.0, "read " + format);
+        print(format + " OK");
+    }
+    AudioWaveform waveform = Audio.waveform("source.wav", buckets:32);
+    check(waveform.ok && waveform.peaks.length == 32 && waveform.peaks[0] > 0.1, "waveform");
+    AudioResult cut = Audio.trim("source.wav", "clip.wav", 100, endMs:300, sampleRate:16000);
+    check(cut.ok && Audio.probe("clip.wav").durationMs == 200.0, "trim " + cut.error);
+    AudioResult both = Audio.merge(["clip.wav", "clip.wav"], "both.wav");
+    check(both.ok && Audio.probe("both.wav").durationMs == 400.0, "merge " + both.error);
+    AudioResult normalized = Audio.normalize("source.wav", "norm.wav");
+    check(normalized.ok, "normalize " + normalized.error);
+    check(!Audio.toWav("source.wav","clip.wav").ok, "overwrite");
+    check(!Audio.toWav("missing.wav","bad.wav").ok && !BrowserFiles.exists("bad.wav"), "missing input");
+    AudioResult pcm = Audio.extractPcm("out.flac", "out.raw");
+    check(pcm.ok && BrowserFiles.readBuffer("out.raw").sum() == raw.sum(), "PCM round trip");
+    print("Cmedia web OK");
+    return 0;
+}

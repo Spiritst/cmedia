@@ -1,10 +1,10 @@
 //! In-process AAC-LC encoding for platforms without Media Foundation.
 use crate::Pcm;
+use crate::fs::File;
 use mp4::{
     AacConfig, ChannelConfig, Mp4Config, Mp4Sample, Mp4Writer, SampleFreqIndex, TrackConfig,
 };
 use soundkit_aac::{AacLcEncoder, AacLcEncoderConfig, encode_adts_header};
-use std::fs::File;
 use std::io::{BufWriter, Cursor, Write};
 use std::path::Path;
 
@@ -102,6 +102,6 @@ fn write_mp4(path: &Path, config: AacLcEncoderConfig, packets: Vec<Vec<u8>>) -> 
     if sl == [6, 0, 0] {
         sl.copy_from_slice(&[6, 1, 2]);
     }
-    std::fs::write(path, bytes)?;
+    crate::fs::write(path, bytes)?;
     Ok(())
 }

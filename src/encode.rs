@@ -1,11 +1,14 @@
 use crate::Pcm;
-use std::fs::File;
+use crate::fs::File;
 use std::io::{BufWriter, Seek, Write};
+#[cfg(not(target_arch = "wasm32"))]
 use std::num::{NonZeroU8, NonZeroU32};
 use std::path::Path;
 
 /// Dispatch extended audio formats to the Vorbis or FLAC writer.
 pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<(), String> {
+    #[cfg(target_arch = "wasm32")]
+    let _ = kbps;
     if !(1..=8).contains(&pcm.channels)
         || pcm.rate == 0
         || pcm.samples.is_empty()
@@ -16,6 +19,7 @@ pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<
         );
     }
     match format {
+        #[cfg(not(target_arch = "wasm32"))]
         "ogg" => vorbis(pcm, path, kbps),
         "flac" => flac(pcm, path),
         _ => return Err(format!("unsupported audio format '{format}'")),
@@ -33,6 +37,7 @@ pub(crate) fn encode(pcm: &Pcm, path: &Path, format: &str, kbps: u32) -> Result<
 type EncodeResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Encode the interleaved input as an Ogg Vorbis stream.
+#[cfg(not(target_arch = "wasm32"))]
 fn vorbis(pcm: &Pcm, path: &Path, kbps: u32) -> EncodeResult {
     use vorbis_rs::{
         VorbisBitrateManagementStrategy as Strategy, VorbisEncoderBuilder, VorbisError,

@@ -155,7 +155,7 @@ pub(crate) fn extract_pcm_json(
         width(fmt)?;
         let pcm = convert::adapt(backend::decode(input)?, rate, channels)?;
         let temp = io::TempOutput::new(output, overwrite)?;
-        let file = std::fs::File::create(temp.path()).map_err(|e| e.to_string())?;
+        let file = crate::fs::File::create(temp.path()).map_err(|e| e.to_string())?;
         write_samples(&pcm, fmt, &mut BufWriter::new(file)).map_err(|e| e.to_string())?;
         let path = temp.commit()?;
         Ok(
@@ -209,7 +209,7 @@ pub(crate) fn encode_pcm_json(
         let (rate, channels) = convert::layout(rate, channels)?;
         let dest = Destination::new(output, format, 0, 0, bitrate, overwrite)?;
         let samples = read_samples(
-            &std::fs::read(input).map_err(|e| e.to_string())?,
+            &crate::fs::read(input).map_err(|e| e.to_string())?,
             fmt,
             channels,
         )?;

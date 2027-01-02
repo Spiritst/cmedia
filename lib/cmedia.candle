@@ -159,7 +159,7 @@ final class AudioWaveform {
 /// File conversion, editing, metadata and waveform operations.
 final class Audio {
     /// Return the installed package version.
-    static String version() => "0.1.0";
+    static String version() => "0.1.1";
 
     /// List canonical formats from the active conversion matrix.
     static List<String> formats() {

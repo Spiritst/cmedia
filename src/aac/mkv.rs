@@ -66,7 +66,7 @@ pub(crate) fn write(
     let mut tracks = Vec::new();
     element(&mut tracks, 0xae, &track);
     element(&mut out, 0x1654ae6b, &tracks);
-    let mut file = BufWriter::new(std::fs::File::create(path)?);
+    let mut file = BufWriter::new(crate::fs::File::create(path)?);
     file.write_all(&out)?;
 
     // Timestamp each block from its absolute sample position to avoid drift.

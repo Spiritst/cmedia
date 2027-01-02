@@ -1,7 +1,7 @@
 [package]
 name = "candle-media"
 description = "A native, general-purpose media library for Candle."
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "BSD-3-Clause"
 repository = "https://github.com/Spiritst/cmedia"
@@ -23,6 +23,8 @@ rubato = { version = "0.16", default-features = false }
 hound = "3.5"
 symphonia = { version = "0.5.5", default-features = false, features = ["aac", "flac", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"], optional = true }
 flacenc = { version = "0.5.1", default-features = false, optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 vorbis_rs = { version = "0.5.5", default-features = false, optional = true }
 
 [target.'cfg(windows)'.dependencies]
@@ -34,4 +36,6 @@ mp3lame-encoder = { version = "0.3", features = ["std"], optional = true }
 [target.'cfg(not(windows))'.dependencies]
 soundkit-aac = "0.14"
 mp4 = "0.14"
+
+[target.'cfg(all(not(windows), not(target_arch = "wasm32")))'.dependencies]
 mp3lame-encoder = { version = "0.3", features = ["std"] }
